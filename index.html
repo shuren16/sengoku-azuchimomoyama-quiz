@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>戦国〜安土桃山時代 一問一答100問</title>
+<style>
+  :root {
+    --bg: #f5f1e6;
+    --card-bg: #ffffff;
+    --accent: #8b2e2e;
+    --accent-light: #c25454;
+    --text: #2b2b2b;
+    --correct: #3a7d44;
+    --wrong: #b23b3b;
+    --border: #ddd0b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 20px 12px 60px;
+  }
+  .app {
+    width: 100%;
+    max-width: 640px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  header h1 {
+    font-size: 1.3rem;
+    color: var(--accent);
+    margin: 0 0 4px;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: #777;
+    margin: 0;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  }
+  .progress-bar {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: #888;
+    margin-bottom: 10px;
+  }
+  .question-text {
+    font-size: 1.15rem;
+    line-height: 1.6;
+    min-height: 90px;
+    margin-bottom: 16px;
+  }
+  .answer-box {
+    display: none;
+    background: #fbf6ea;
+    border-left: 4px solid var(--accent);
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-size: 1.05rem;
+  }
+  .answer-box.show { display: block; }
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  button {
+    flex: 1;
+    min-width: 90px;
+    padding: 12px 10px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    font-weight: bold;
+    transition: opacity 0.15s ease;
+  }
+  button:active { opacity: 0.75; }
+  .btn-reveal {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-correct {
+    background: var(--correct);
+    color: #fff;
+    display: none;
+  }
+  .btn-wrong {
+    background: var(--wrong);
+    color: #fff;
+    display: none;
+  }
+  .btn-correct.show, .btn-wrong.show { display: block; }
+  .btn-reveal.hide { display: none; }
+  .result-screen {
+    display: none;
+    text-align: center;
+  }
+  .result-screen.show { display: block; }
+  .result-screen h2 {
+    color: var(--accent);
+  }
+  .score-big {
+    font-size: 2.6rem;
+    font-weight: bold;
+    color: var(--accent);
+    margin: 10px 0;
+  }
+  .quiz-screen.hide { display: none; }
+  .wrong-list {
+    text-align: left;
+    margin-top: 16px;
+    font-size: 0.9rem;
+    max-height: 260px;
+    overflow-y: auto;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .wrong-list li { margin-bottom: 8px; }
+  .restart-btn {
+    margin-top: 18px;
+    background: var(--accent);
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .start-screen {
+    text-align: center;
+  }
+  .start-screen p {
+    line-height: 1.7;
+    font-size: 0.95rem;
+  }
+  .start-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 14px 30px;
+    font-size: 1.05rem;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 12px;
+  }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>戦国〜安土桃山時代 一問一答100問</h1>
+    <p>中学受験対策・歴史一問一答クイズ</p>
+  </header>
+
+  <div class="card" id="startCard">
+    <div class="start-screen">
+      <p>応仁の乱後の戦国時代から、織田信長・豊臣秀吉が活躍した安土桃山時代までの重要人物・出来事を全100問で確認します。<br>
+      「答えを見る」ボタンを押してから、自分で正解できたか判定してください。</p>
+      <button class="start-btn" id="startBtn">スタート</button>
+    </div>
+  </div>
+
+  <div class="card quiz-screen hide" id="quizCard">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="meta-row">
+      <span id="qCounter">第1問 / 100問</span>
+      <span id="scoreCounter">正解 0問</span>
+    </div>
+    <div class="question-text" id="questionText"></div>
+    <div class="answer-box" id="answerBox"></div>
+    <div class="btn-row">
+      <button class="btn-reveal" id="revealBtn">答えを見る</button>
+      <button class="btn-correct" id="correctBtn">○ 正解した</button>
+      <button class="btn-wrong" id="wrongBtn">× 間違えた</button>
+    </div>
+  </div>
+
+  <div class="card result-screen" id="resultCard">
+    <h2>結果発表</h2>
+    <div class="score-big" id="finalScore">0 / 100</div>
+    <p id="finalComment"></p>
+    <ul class="wrong-list" id="wrongList"></ul>
+    <button class="restart-btn" id="restartBtn">もう一度挑戦する</button>
+  </div>
+</div>
+
+<script>
+const questions = [
+["応仁の乱が始まったのは何年か。","1467年"],
+["応仁の乱の主な原因となった、室町幕府の将軍家の跡継ぎ争いをした将軍は誰か。","足利義政"],
+["応仁の乱以降、実力のある者が上の者に打ち勝ってのし上がる風潮を何というか。","下剋上"],
+["戦国時代に各地を支配した武士を何というか。","戦国大名"],
+["戦国大名が領国を治めるために独自に定めた法律を何というか。","分国法（家法）"],
+["今川氏が定めた分国法を何というか。","今川仮名目録"],
+["武田氏が定めた分国法を何というか。","甲州法度之次第（信玄家法）"],
+["越後（新潟県）を本拠地とした戦国大名は誰か。","上杉謙信"],
+["甲斐（山梨県）を本拠地とした戦国大名は誰か。","武田信玄"],
+["上杉謙信と武田信玄が5回にわたり戦った合戦を何というか。","川中島の戦い"],
+["駿河（静岡県）を本拠地とし、桶狭間の戦いで敗れた戦国大名は誰か。","今川義元"],
+["1543年、種子島に鉄砲を伝えたのはどこの国の人々か。","ポルトガル"],
+["1549年、鹿児島に上陸しキリスト教を伝えた宣教師は誰か。","フランシスコ・ザビエル"],
+["ザビエルが所属していたカトリックの修道会を何というか。","イエズス会"],
+["ポルトガルやスペインとの貿易を何というか。","南蛮貿易"],
+["南蛮貿易で日本に輸入された主な品物を1つ答えよ（鉄砲以外）。","生糸（火薬・時計なども可）"],
+["尾張（愛知県）出身で、天下統一を目指した戦国大名は誰か。","織田信長"],
+["1560年、織田信長が今川義元を破った戦いを何というか。","桶狭間の戦い"],
+["1573年、織田信長が滅ぼした室町幕府最後の将軍は誰か。","足利義昭"],
+["1575年、織田信長・徳川家康の連合軍が武田勝頼を破った戦いを何というか。","長篠の戦い"],
+["長篠の戦いで織田・徳川軍が大量に使用した武器は何か。","鉄砲"],
+["織田信長が琵琶湖のほとりに築いた城を何というか。","安土城"],
+["織田信長が商工業を発展させるために行った、座の特権を廃止し自由な商売を認めた政策を何というか。","楽市・楽座"],
+["織田信長が延暦寺を焼き討ちにした山を何というか。","比叡山"],
+["織田信長が一向一揆の拠点であった寺院を屈服させた、大阪にあった寺は何か。","石山本願寺"],
+["1582年、織田信長が家臣に討たれた事件を何というか。","本能寺の変"],
+["本能寺の変で織田信長を討った家臣は誰か。","明智光秀"],
+["本能寺の変の後、明智光秀を討った武将は誰か。","豊臣秀吉（羽柴秀吉）"],
+["明智光秀を討った戦いを何というか。","山崎の戦い"],
+["豊臣秀吉が明智光秀を討った後、柴田勝家を破った戦いを何というか。","賤ヶ岳の戦い"],
+["豊臣秀吉が政治の拠点として築いた城を何というか。","大阪城"],
+["豊臣秀吉が1590年に全国統一を完成させるきっかけとなった、関東の大名を滅ぼした戦いは何か。","小田原攻め（北条氏征伐）"],
+["小田原攻めで滅ぼされた戦国大名家は何氏か。","北条氏（後北条氏）"],
+["豊臣秀吉が朝廷から任命された、公家の最高位の役職は何か。","関白"],
+["豊臣秀吉が全国の田畑の面積や収穫量を調べさせた政策を何というか。","太閤検地"],
+["太閤検地で用いられた、田畑の収穫量を米の量で表す単位を何というか。","石高"],
+["豊臣秀吉が百姓や寺社から武器を取り上げた政策を何というか。","刀狩"],
+["刀狩令が出された年は何年か。","1588年"],
+["太閤検地と刀狩によって、武士と百姓の身分が区別されるようになったことを何というか。","兵農分離"],
+["豊臣秀吉が1587年に出した、キリスト教の布教を禁止する命令を何というか。","バテレン追放令"],
+["豊臣秀吉が明（中国）の征服を目指して2度にわたり朝鮮に出兵したことを何というか。","朝鮮出兵（文禄・慶長の役）"],
+["朝鮮出兵の1回目（1592年）を何というか。","文禄の役"],
+["朝鮮出兵の2回目（1597年）を何というか。","慶長の役"],
+["朝鮮出兵の際、朝鮮水軍を率いて日本軍を苦しめた将軍は誰か。","李舜臣"],
+["織田信長・豊臣秀吉が活躍した時代を、彼らの築いた城の名前から何というか。","安土桃山時代"],
+["豊臣秀吉の死後、政治の実権を巡って対立が深まった際、東軍を率いた武将は誰か。","徳川家康"],
+["1600年、徳川家康が石田三成らを破った天下分け目の戦いを何というか。","関ヶ原の戦い"],
+["関ヶ原の戦いで西軍を率いた武将は誰か。","石田三成"],
+["徳川家康の本拠地であった関東の都市はどこか。","江戸"],
+["安土桃山時代に栄えた、豪華で壮大な文化を何というか。","桃山文化"],
+["桃山文化を代表する、姫路城に見られるような高くそびえる建築物を何というか。","天守（天守閣）"],
+["桃山文化で栄えた、金箔などを使った豪華な絵画を何というか。","障壁画（濃絵）"],
+["障壁画を多く描いた、狩野派の代表的な画家は誰か。","狩野永徳"],
+["安土桃山時代に千利休が完成させた芸道は何か。","茶の湯（わび茶）"],
+["豊臣秀吉に仕え、わび茶を大成した人物は誰か。","千利休"],
+["出雲の阿国が始め、後の歌舞伎のもとになった踊りを何というか。","かぶき踊り（阿国歌舞伎）"],
+["朝鮮出兵の際に日本に連れてこられた陶工によって発展した焼き物の産地を1つ答えよ。","有田焼（伊万里焼・萩焼なども可）"],
+["南蛮文化の影響を受けてつくられた、活字を用いた印刷技術を何というか。","活版印刷（キリシタン版）"],
+["室町幕府第15代（最後の）将軍で、織田信長によって京都から追放されたのは誰か。","足利義昭"],
+["武田信玄・上杉謙信と並び称される、甲相駿三国同盟を結んだ戦国大名（北条氏の当主）は誰か。","北条氏康"],
+["中国地方を支配し、厳島の戦いで陶晴賢を破った戦国大名は誰か。","毛利元就"],
+["厳島の戦いが起きた年は何世紀のことか。","16世紀"],
+["九州地方でキリシタン大名として知られ、天正遣欧使節を派遣した大名の一人を答えよ。","大友宗麟（大村純忠・有馬晴信も可）"],
+["1582年にローマに派遣された4人の少年使節を何というか。","天正遣欧少年使節"],
+["織田信長が仏教勢力に対抗するため保護した宗教は何か。","キリスト教"],
+["織田信長が経済の中心地として重視した、商人による自治が行われていた都市はどこか。","堺"],
+["堺の自治を行っていた、商人による合議機関を何というか。","会合衆"],
+["豊臣秀吉が身分統制のために百姓の身分を固定した1591年の法令を何というか。","人掃令（身分統制令）"],
+["豊臣秀吉が京都に建てた、方広寺の大仏に関連する出来事で、後に豊臣家滅亡のきっかけとなったものは何か。","方広寺鐘銘事件"],
+["長篠の戦いで敗れた武田氏の当主は誰か。","武田勝頼"],
+["徳川家康が今川義元の人質であった時期の後、独立して支配した地域はどこか。","三河"],
+["徳川家康と織田信長が結んだ同盟を何というか。","清須同盟"],
+["豊臣秀吉のもともとの名字（姓）は何か。","羽柴（木下）"],
+["豊臣秀吉が朝廷から与えられた「豊臣」の姓を何というか。","豊臣（本姓）"],
+["織田信長が室町幕府を滅ぼした年は何年か。","1573年"],
+["本能寺の変が起きた年は何年か。","1582年"],
+["賤ヶ岳の戦いが起きた年は何年か。","1583年"],
+["豊臣秀吉が全国統一を完成させた年は何年か。","1590年"],
+["関ヶ原の戦いが起きた年は何年か。","1600年"],
+["種子島に鉄砲が伝来した年は何年か。","1543年"],
+["ザビエルが鹿児島に来航した年は何年か。","1549年"],
+["長篠の戦いが起きた年は何年か。","1575年"],
+["太閤検地によって荘園制はどうなったか。","消滅した（崩壊した）"],
+["刀狩の目的は何か、簡潔に答えよ。","百姓の一揆を防ぎ、武士と農民の身分を分けるため"],
+["織田信長が城下町で商工業者を集めるために行った政策は何と何か。","楽市・楽座"],
+["安土城は現在のどこの県にあったか。","滋賀県"],
+["豊臣秀吉が晩年に築き、後に大阪の陣で焼失した城はどこか。","大阪城"],
+["徳川家康が関ヶ原の戦いの後に開いた幕府を何というか。","江戸幕府"],
+["江戸幕府が開かれた年は何年か。","1603年"],
+["姫路城の別名を何というか。","白鷺城"],
+["狩野永徳の代表作を1つ答えよ。","唐獅子図屏風"],
+["千利休が完成させた茶室の様式的特徴を一言で何というか。","わび（簡素・静寂の美）"],
+["南蛮貿易で日本から輸出された主な品物は何か。","銀"],
+["織田信長が用いた印章に記された、天下統一の意志を表す言葉は何か。","天下布武"],
+["豊臣秀吉の出身身分（生まれ）はどのようなものであったとされるか。","農民（足軽）出身"],
+["朝鮮出兵の際、日本軍の侵攻を防いだ亀の形をした朝鮮の軍船を何というか。","亀甲船"],
+["豊臣秀吉の死後、幼い跡継ぎとして残った子は誰か。","豊臣秀頼"],
+["関ヶ原の戦いの結果、政治の実権はどの大名に移ったか。","徳川家康"],
+["大阪の陣で豊臣氏が滅亡したのは何年か。","1615年"],
+["戦国時代から安土桃山時代にかけて、鉄砲は主にどこで大量生産されるようになったか（有名な生産地）。","堺・国友（近江）"]
+];
+
+let shuffled = [];
+let current = 0;
+let correctCount = 0;
+let wrongItems = [];
+
+const startCard = document.getElementById('startCard');
+const quizCard = document.getElementById('quizCard');
+const resultCard = document.getElementById('resultCard');
+const startBtn = document.getElementById('startBtn');
+const questionText = document.getElementById('questionText');
+const answerBox = document.getElementById('answerBox');
+const revealBtn = document.getElementById('revealBtn');
+const correctBtn = document.getElementById('correctBtn');
+const wrongBtn = document.getElementById('wrongBtn');
+const qCounter = document.getElementById('qCounter');
+const scoreCounter = document.getElementById('scoreCounter');
+const progressFill = document.getElementById('progressFill');
+const finalScore = document.getElementById('finalScore');
+const finalComment = document.getElementById('finalComment');
+const wrongList = document.getElementById('wrongList');
+const restartBtn = document.getElementById('restartBtn');
+
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startQuiz() {
+  shuffled = shuffleArray(questions);
+  current = 0;
+  correctCount = 0;
+  wrongItems = [];
+  startCard.classList.add('hide');
+  resultCard.classList.remove('show');
+  quizCard.classList.remove('hide');
+  showQuestion();
+}
+
+function showQuestion() {
+  const [q, a] = shuffled[current];
+  questionText.textContent = q;
+  answerBox.textContent = a;
+  answerBox.classList.remove('show');
+  revealBtn.classList.remove('hide');
+  correctBtn.classList.remove('show');
+  wrongBtn.classList.remove('show');
+  qCounter.textContent = `第${current + 1}問 / ${questions.length}問`;
+  scoreCounter.textContent = `正解 ${correctCount}問`;
+  progressFill.style.width = `${(current / questions.length) * 100}%`;
+}
+
+function nextQuestion() {
+  current++;
+  if (current >= shuffled.length) {
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+function showResult() {
+  quizCard.classList.add('hide');
+  resultCard.classList.add('show');
+  finalScore.textContent = `${correctCount} / ${questions.length}`;
+  let comment;
+  const rate = correctCount / questions.length;
+  if (rate >= 0.9) comment = "素晴らしい！戦国〜安土桃山時代はばっちりです。";
+  else if (rate >= 0.7) comment = "よくできました。間違えた問題を復習しましょう。";
+  else if (rate >= 0.5) comment = "まずまずです。もう一度復習して定着させましょう。";
+  else comment = "基礎から復習しましょう。繰り返しが力になります。";
+  finalComment.textContent = comment;
+
+  wrongList.innerHTML = '';
+  if (wrongItems.length > 0) {
+    const heading = document.createElement('li');
+    heading.innerHTML = '<strong>間違えた問題一覧：</strong>';
+    wrongList.appendChild(heading);
+    wrongItems.forEach(([q, a]) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>Q:</strong> ${q}<br><strong>A:</strong> ${a}`;
+      wrongList.appendChild(li);
+    });
+  }
+}
+
+startBtn.addEventListener('click', startQuiz);
+
+revealBtn.addEventListener('click', () => {
+  answerBox.classList.add('show');
+  revealBtn.classList.add('hide');
+  correctBtn.classList.add('show');
+  wrongBtn.classList.add('show');
+});
+
+correctBtn.addEventListener('click', () => {
+  correctCount++;
+  nextQuestion();
+});
+
+wrongBtn.addEventListener('click', () => {
+  wrongItems.push(shuffled[current]);
+  nextQuestion();
+});
+
+restartBtn.addEventListener('click', startQuiz);
+</script>
+</body>
+</html>
