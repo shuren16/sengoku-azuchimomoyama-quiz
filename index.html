@@ -185,7 +185,13 @@
     <div class="start-screen">
       <p>応仁の乱後の戦国時代から、織田信長・豊臣秀吉が活躍した安土桃山時代までの重要人物・出来事を全100問で確認します。<br>
       「答えを見る」ボタンを押してから、自分で正解できたか判定してください。</p>
-      <button class="start-btn" id="startBtn">スタート</button>
+      <button class="start-btn" id="startBtn">スタート（全100問）</button>
+      <div id="reviewSection" class="hide">
+        <p id="reviewCount" style="margin-top:18px; color:var(--wrong); font-weight:bold;"></p>
+        <button class="start-btn" id="reviewBtn" style="background:var(--wrong);">苦手問題だけ復習する</button>
+        <br>
+        <button id="clearReviewBtn" style="background:none; border:none; color:#999; text-decoration:underline; margin-top:10px; cursor:pointer; font-size:0.85rem;">復習リストをクリア</button>
+      </div>
     </div>
   </div>
 
@@ -317,15 +323,51 @@ const questions = [
 ["戦国時代から安土桃山時代にかけて、鉄砲は主にどこで大量生産されるようになったか（有名な生産地）。","堺・国友（近江）"]
 ];
 
+const STORAGE_KEY = 'sengokuQuizReviewList';
+
+function loadReviewList() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveReviewList(list) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+function addToReviewList(question) {
+  const list = loadReviewList();
+  if (!list.includes(question)) {
+    list.push(question);
+    saveReviewList(list);
+  }
+}
+
+function removeFromReviewList(question) {
+  const list = loadReviewList();
+  const idx = list.indexOf(question);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    saveReviewList(list);
+  }
+}
+
 let shuffled = [];
 let current = 0;
 let correctCount = 0;
 let wrongItems = [];
+let quizMode = 'all';
 
 const startCard = document.getElementById('startCard');
 const quizCard = document.getElementById('quizCard');
 const resultCard = document.getElementById('resultCard');
 const startBtn = document.getElementById('startBtn');
+const reviewSection = document.getElementById('reviewSection');
+const reviewCount = document.getElementById('reviewCount');
+const reviewBtn = document.getElementById('reviewBtn');
+const clearReviewBtn = document.getElementById('clearReviewBtn');
 const questionText = document.getElementById('questionText');
 const answerBox = document.getElementById('answerBox');
 const revealBtn = document.getElementById('revealBtn');
@@ -339,6 +381,16 @@ const finalComment = document.getElementById('finalComment');
 const wrongList = document.getElementById('wrongList');
 const restartBtn = document.getElementById('restartBtn');
 
+function refreshStartScreen() {
+  const list = loadReviewList();
+  if (list.length > 0) {
+    reviewSection.classList.remove('hide');
+    reviewCount.textContent = `苦手問題が ${list.length}問 記録されています`;
+  } else {
+    reviewSection.classList.add('hide');
+  }
+}
+
 function shuffleArray(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -348,8 +400,19 @@ function shuffleArray(arr) {
   return a;
 }
 
-function startQuiz() {
-  shuffled = shuffleArray(questions);
+function startQuiz(mode) {
+  quizMode = mode === 'review' ? 'review' : 'all';
+  if (quizMode === 'review') {
+    const reviewQuestions = loadReviewList();
+    const pool = questions.filter(([q]) => reviewQuestions.includes(q));
+    shuffled = shuffleArray(pool);
+  } else {
+    shuffled = shuffleArray(questions);
+  }
+  if (shuffled.length === 0) {
+    refreshStartScreen();
+    return;
+  }
   current = 0;
   correctCount = 0;
   wrongItems = [];
@@ -367,9 +430,9 @@ function showQuestion() {
   revealBtn.classList.remove('hide');
   correctBtn.classList.remove('show');
   wrongBtn.classList.remove('show');
-  qCounter.textContent = `第${current + 1}問 / ${questions.length}問`;
+  qCounter.textContent = `第${current + 1}問 / ${shuffled.length}問${quizMode === 'review' ? '（復習モード）' : ''}`;
   scoreCounter.textContent = `正解 ${correctCount}問`;
-  progressFill.style.width = `${(current / questions.length) * 100}%`;
+  progressFill.style.width = `${(current / shuffled.length) * 100}%`;
 }
 
 function nextQuestion() {
@@ -384,9 +447,9 @@ function nextQuestion() {
 function showResult() {
   quizCard.classList.add('hide');
   resultCard.classList.add('show');
-  finalScore.textContent = `${correctCount} / ${questions.length}`;
+  finalScore.textContent = `${correctCount} / ${shuffled.length}`;
   let comment;
-  const rate = correctCount / questions.length;
+  const rate = correctCount / shuffled.length;
   if (rate >= 0.9) comment = "素晴らしい！戦国〜安土桃山時代はばっちりです。";
   else if (rate >= 0.7) comment = "よくできました。間違えた問題を復習しましょう。";
   else if (rate >= 0.5) comment = "まずまずです。もう一度復習して定着させましょう。";
@@ -406,7 +469,12 @@ function showResult() {
   }
 }
 
-startBtn.addEventListener('click', startQuiz);
+startBtn.addEventListener('click', () => startQuiz('all'));
+reviewBtn.addEventListener('click', () => startQuiz('review'));
+clearReviewBtn.addEventListener('click', () => {
+  saveReviewList([]);
+  refreshStartScreen();
+});
 
 revealBtn.addEventListener('click', () => {
   answerBox.classList.add('show');
@@ -417,15 +485,23 @@ revealBtn.addEventListener('click', () => {
 
 correctBtn.addEventListener('click', () => {
   correctCount++;
+  removeFromReviewList(shuffled[current][0]);
   nextQuestion();
 });
 
 wrongBtn.addEventListener('click', () => {
   wrongItems.push(shuffled[current]);
+  addToReviewList(shuffled[current][0]);
   nextQuestion();
 });
 
-restartBtn.addEventListener('click', startQuiz);
+restartBtn.addEventListener('click', () => {
+  refreshStartScreen();
+  startCard.classList.remove('hide');
+  resultCard.classList.remove('show');
+});
+
+refreshStartScreen();
 </script>
 </body>
 </html>
