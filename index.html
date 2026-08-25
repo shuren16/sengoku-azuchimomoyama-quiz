@@ -76,6 +76,40 @@
     min-height: 90px;
     margin-bottom: 16px;
   }
+  .answer-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .answer-input-row input {
+    flex: 1;
+    padding: 12px 10px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    min-width: 0;
+  }
+  .answer-input-row input:disabled {
+    background: #f0ece0;
+  }
+  .judge-banner {
+    display: none;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    font-weight: bold;
+  }
+  .judge-banner.show { display: block; }
+  .judge-banner.correct {
+    background: #e6f2e8;
+    color: var(--correct);
+  }
+  .judge-banner.wrong {
+    background: #f6e8e8;
+    color: var(--wrong);
+  }
   .answer-box {
     display: none;
     background: #fbf6ea;
@@ -87,10 +121,11 @@
   }
   .answer-box.show { display: block; }
   .btn-row {
-    display: flex;
+    display: none;
     gap: 10px;
     flex-wrap: wrap;
   }
+  .btn-row.show { display: flex; }
   button {
     flex: 1;
     min-width: 90px;
@@ -110,14 +145,14 @@
   .btn-correct {
     background: var(--correct);
     color: #fff;
-    display: none;
   }
   .btn-wrong {
     background: var(--wrong);
     color: #fff;
-    display: none;
   }
-  .btn-correct.show, .btn-wrong.show { display: block; }
+  .btn-correct.suggested, .btn-wrong.suggested {
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.25) inset;
+  }
   .btn-reveal.hide { display: none; }
   .result-screen {
     display: none;
@@ -202,11 +237,15 @@
       <span id="scoreCounter">正解 0問</span>
     </div>
     <div class="question-text" id="questionText"></div>
+    <div class="answer-input-row" id="answerInputRow">
+      <input type="text" id="answerInput" placeholder="答えを入力してください" autocomplete="off">
+      <button class="btn-reveal" id="submitBtn">採点する</button>
+    </div>
+    <div class="judge-banner" id="judgeBanner"></div>
     <div class="answer-box" id="answerBox"></div>
-    <div class="btn-row">
-      <button class="btn-reveal" id="revealBtn">答えを見る</button>
-      <button class="btn-correct" id="correctBtn">○ 正解した</button>
-      <button class="btn-wrong" id="wrongBtn">× 間違えた</button>
+    <div class="btn-row" id="btnRow">
+      <button class="btn-correct" id="correctBtn">○ 正解にする</button>
+      <button class="btn-wrong" id="wrongBtn">× 不正解にする</button>
     </div>
   </div>
 
@@ -369,8 +408,11 @@ const reviewCount = document.getElementById('reviewCount');
 const reviewBtn = document.getElementById('reviewBtn');
 const clearReviewBtn = document.getElementById('clearReviewBtn');
 const questionText = document.getElementById('questionText');
+const answerInput = document.getElementById('answerInput');
+const submitBtn = document.getElementById('submitBtn');
+const judgeBanner = document.getElementById('judgeBanner');
 const answerBox = document.getElementById('answerBox');
-const revealBtn = document.getElementById('revealBtn');
+const btnRow = document.getElementById('btnRow');
 const correctBtn = document.getElementById('correctBtn');
 const wrongBtn = document.getElementById('wrongBtn');
 const qCounter = document.getElementById('qCounter');
@@ -389,6 +431,51 @@ function refreshStartScreen() {
   } else {
     reviewSection.classList.add('hide');
   }
+}
+
+function toHalfWidth(str) {
+  return str.replace(/[０-９Ａ-Ｚａ-ｚ]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)
+  );
+}
+
+function normalizeAnswer(str) {
+  return toHalfWidth(str)
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/[ヶケが]/g, 'ケ')
+    .replace(/[・、,，]/g, '');
+}
+
+function parseAlternatives(rawAnswer) {
+  const alts = [];
+  const match = rawAnswer.match(/^([^（]*)(?:（([^）]*)）)?/);
+  const main = (match && match[1] ? match[1] : rawAnswer).trim();
+  if (main) alts.push(main);
+  if (match && match[2]) {
+    match[2]
+      .replace(/なども可/g, '')
+      .replace(/も可/g, '')
+      .split(/[・、,，]/)
+      .map(s => s.trim())
+      .filter(Boolean)
+      .forEach(s => alts.push(s));
+  }
+  return alts;
+}
+
+function isAnswerCorrect(userInput, rawAnswer) {
+  const normUser = normalizeAnswer(userInput);
+  if (!normUser) return false;
+  return parseAlternatives(rawAnswer).some(alt => {
+    const normAlt = normalizeAnswer(alt);
+    if (normUser === normAlt) return true;
+    if (/^\d+年$/.test(normAlt)) {
+      const digits = normAlt.slice(0, -1);
+      if (normUser === digits) return true;
+    }
+    return false;
+  });
 }
 
 function shuffleArray(arr) {
@@ -427,12 +514,36 @@ function showQuestion() {
   questionText.textContent = q;
   answerBox.textContent = a;
   answerBox.classList.remove('show');
-  revealBtn.classList.remove('hide');
-  correctBtn.classList.remove('show');
-  wrongBtn.classList.remove('show');
+  answerInput.value = '';
+  answerInput.disabled = false;
+  submitBtn.classList.remove('hide');
+  judgeBanner.classList.remove('show', 'correct', 'wrong');
+  btnRow.classList.remove('show');
+  correctBtn.classList.remove('suggested');
+  wrongBtn.classList.remove('suggested');
   qCounter.textContent = `第${current + 1}問 / ${shuffled.length}問${quizMode === 'review' ? '（復習モード）' : ''}`;
   scoreCounter.textContent = `正解 ${correctCount}問`;
   progressFill.style.width = `${(current / shuffled.length) * 100}%`;
+  answerInput.focus();
+}
+
+function judgeAnswer() {
+  if (answerInput.disabled) return;
+  const userVal = answerInput.value.trim();
+  if (!userVal) {
+    answerInput.focus();
+    return;
+  }
+  const [, a] = shuffled[current];
+  const correct = isAnswerCorrect(userVal, a);
+  answerBox.classList.add('show');
+  judgeBanner.textContent = correct ? '自動判定：○ 正解！' : `自動判定：× 不正解（入力：${userVal}）`;
+  judgeBanner.classList.add('show', correct ? 'correct' : 'wrong');
+  answerInput.disabled = true;
+  submitBtn.classList.add('hide');
+  btnRow.classList.add('show');
+  correctBtn.classList.toggle('suggested', correct);
+  wrongBtn.classList.toggle('suggested', !correct);
 }
 
 function nextQuestion() {
@@ -476,11 +587,12 @@ clearReviewBtn.addEventListener('click', () => {
   refreshStartScreen();
 });
 
-revealBtn.addEventListener('click', () => {
-  answerBox.classList.add('show');
-  revealBtn.classList.add('hide');
-  correctBtn.classList.add('show');
-  wrongBtn.classList.add('show');
+submitBtn.addEventListener('click', judgeAnswer);
+answerInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    judgeAnswer();
+  }
 });
 
 correctBtn.addEventListener('click', () => {
